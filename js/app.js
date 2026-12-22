@@ -709,13 +709,22 @@ function renderListaInsumos() {
     return;
   }
   lista.forEach(function (x) {
+    var ya = itemContado(x.codigo);
     var b = document.createElement('button');
-    b.className = 'item-insumo' + (estado.insumoSel && estado.insumoSel.codigo === x.codigo ? ' sel' : '');
-    b.innerHTML = '<b>' + escapeHTML(x.insumo) + '</b><small>' + escapeHTML(x.codigo) + ' · ' + escapeHTML(x.unidad) +
-      (x.observacion ? ' · 📌 ' + escapeHTML(x.observacion) : '') + '</small>';
-    b.addEventListener('click', function () { elegirInsumo(x); });
+    b.className = 'item-insumo' + (ya ? ' contado' : (estado.insumoSel && estado.insumoSel.codigo === x.codigo ? ' sel' : ''));
+    b.innerHTML = '<b>' + (ya ? '✅ ' : '') + escapeHTML(x.insumo) + '</b><small>' +
+      (ya ? 'Ya contado: ' + formatoCL(ya.cantidad) + ' ' + escapeHTML(ya.unidad) + ' · toca para corregir'
+          : escapeHTML(x.codigo) + ' · ' + escapeHTML(x.unidad) + (x.observacion ? ' · 📌 ' + escapeHTML(x.observacion) : '')) + '</small>';
+    b.addEventListener('click', function () { if (ya) abrirEditarItem(ya); else elegirInsumo(x); });
     cont.appendChild(b);
   });
+}
+
+// Cada insumo se cuenta una sola vez por conteo.
+function itemContado(codigo) {
+  var items = (estado.conteo && estado.conteo.items) || [];
+  for (var i = 0; i < items.length; i++) { if (items[i].codigo === codigo) return items[i]; }
+  return null;
 }
 
 function elegirInsumo(x) {
@@ -744,46 +753,43 @@ function agregarItem() {
   var cant = parseCantidad($('input-cantidad').value);
   if (isNaN(cant) || cant < 0) { setMensaje('msg-item', 'Cantidad inválida. Usa coma para los decimales (ej: 1.250,50).', 'err'); return; }
 
-  var yaExiste = estado.conteo.items.some(function (it) { return it.codigo === estado.insumoSel.codigo; });
-  var enviar = function () {
-    var btn = $('btn-agregar-item');
-    btn.disabled = true;
-    var ins = estado.insumoSel;
-    var obs = $('input-obs-item').value;
-    var item = {
-      idItem: nuevoId(), codigo: ins.codigo, insumo: ins.insumo, categoria: ins.categoria,
-      cantidad: cant, unidad: ins.unidad, observacion: String(obs || '').trim()
-    };
-    var conteoId = estado.conteo.idConteo;
-    // El ítem se guarda primero en la tablet y se envía en segundo plano (funciona sin internet).
-    encolar('agregarItemConteo', [estado.pin, conteoId, { idItem: item.idItem, codigo: item.codigo, cantidad: cant, observacion: item.observacion, ts: Date.now() }],
-      'Ítem ' + ins.insumo + ': ' + formatoCL(cant) + ' ' + ins.unidad).then(function () {
-      btn.disabled = false;
-      if (estado.conteo && estado.conteo.idConteo === conteoId) estado.conteo.items.push(item);
-      guardarCache();
-      renderItems();
-      setMensaje('msg-item', '✅ ' + ins.insumo + ': ' + formatoCL(cant) + ' ' + ins.unidad + ' agregado.', 'ok');
-      // Listo para el siguiente ítem de la misma categoría.
-      estado.insumoSel = null;
-      $('bloque-cantidad').style.display = 'none';
-      $('buscar-insumo').value = '';
-      renderListaInsumos();
-    });
-  };
-
-  if (yaExiste) {
-    confirmar('Insumo repetido',
-      'El insumo "' + estado.insumoSel.insumo + '" ya está registrado en este conteo.\n\n¿Agregarlo de nuevo como una línea aparte? (También puedes editar la línea existente en la lista.)',
-      enviar);
-  } else {
-    enviar();
+  if (itemContado(estado.insumoSel.codigo)) {
+    setMensaje('msg-item', 'Ese insumo ya está contado. Tócalo en la lista para corregir la cantidad.', 'err');
+    return;
   }
+  var btn = $('btn-agregar-item');
+  btn.disabled = true;
+  var ins = estado.insumoSel;
+  var obs = $('input-obs-item').value;
+  var item = {
+    idItem: nuevoId(), codigo: ins.codigo, insumo: ins.insumo, categoria: ins.categoria,
+    cantidad: cant, unidad: ins.unidad, observacion: String(obs || '').trim()
+  };
+  var conteoId = estado.conteo.idConteo;
+  // El ítem se guarda primero en la tablet y se envía en segundo plano (funciona sin internet).
+  encolar('agregarItemConteo', [estado.pin, conteoId, { idItem: item.idItem, codigo: item.codigo, cantidad: cant, observacion: item.observacion, ts: Date.now() }],
+    'Ítem ' + ins.insumo + ': ' + formatoCL(cant) + ' ' + ins.unidad).then(function () {
+    btn.disabled = false;
+    if (estado.conteo && estado.conteo.idConteo === conteoId) estado.conteo.items.push(item);
+    guardarCache();
+    renderItems();
+    setMensaje('msg-item', '✅ ' + ins.insumo + ': ' + formatoCL(cant) + ' ' + ins.unidad + ' agregado.', 'ok');
+    // Listo para el siguiente ítem de la misma categoría.
+    estado.insumoSel = null;
+    $('bloque-cantidad').style.display = 'none';
+    $('buscar-insumo').value = '';
+    renderListaInsumos();
+  });
 }
 
 function renderItems() {
   var cont = $('lista-items');
   var items = (estado.conteo && estado.conteo.items) || [];
   $('n-items').textContent = items.length;
+  if (estado.categoria) {
+    if (estado.insumoSel && itemContado(estado.insumoSel.codigo)) { estado.insumoSel = null; $('bloque-cantidad').style.display = 'none'; }
+    renderListaInsumos();
+  }
   cont.innerHTML = '';
   if (items.length === 0) {
     cont.innerHTML = '<div class="nota">Aún no hay ítems en este conteo.</div>';

@@ -188,6 +188,7 @@ input[type="text"], input[type="number"] {
   color: var(--texto); font-size: 0.98rem; cursor: pointer;
 }
 .item-insumo small { color: var(--texto-suave); display: block; }
+.item-insumo.contado { opacity: 0.55; border-style: dashed; }
 .item-insumo.sel { border-color: var(--verde-claro); background: rgba(22,163,74,0.12); }
 
 .insumo-elegido {
