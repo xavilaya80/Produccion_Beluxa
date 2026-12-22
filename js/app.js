@@ -181,6 +181,7 @@ function iniciarApp(data, sinConexion) {
   renderMaquinas();
   renderMotivos();
   renderResponsables();
+  renderCategorias();
   renderPanelEstado(data.estadoMaquinas || {});
   renderMaquinasSensor();
   renderPanelSensores(data.estadoSensores);
@@ -581,19 +582,6 @@ function initInventario() {
   $('btn-menos').addEventListener('click', function () { ajustarCantidad(-1); });
   $('btn-mas').addEventListener('click', function () { ajustarCantidad(1); });
 
-  document.querySelectorAll('.btn-cat').forEach(function (b) {
-    b.addEventListener('click', function () {
-      estado.categoria = b.dataset.cat;
-      document.querySelectorAll('.btn-cat').forEach(function (x) { x.classList.remove('sel'); });
-      b.classList.add('sel');
-      estado.insumoSel = null;
-      $('bloque-insumo').style.display = 'block';
-      $('bloque-cantidad').style.display = 'none';
-      $('buscar-insumo').value = '';
-      renderListaInsumos();
-    });
-  });
-
   $('editar-cancelar').addEventListener('click', function () { $('modal-editar').classList.remove('abierto'); });
   $('editar-guardar').addEventListener('click', guardarEdicionItem);
   $('btn-opciones-conteo').addEventListener('click', abrirOpcionesConteo);
@@ -680,6 +668,31 @@ async function iniciarConteo() {
   btn.disabled = false; btn.textContent = '▶ INICIAR CONTEO';
   guardarCache();
   mostrarConteo();
+}
+
+// Los botones de categoría salen del catálogo (Config_Insumos): una categoría nueva aparece sola.
+function renderCategorias() {
+  var g = $('grilla-categorias');
+  if (!g) return;
+  var cats = [];
+  estado.catalogo.insumos.forEach(function (x) { if (cats.indexOf(x.categoria) === -1) cats.push(x.categoria); });
+  g.innerHTML = '';
+  cats.forEach(function (cat) {
+    var b = document.createElement('button');
+    b.className = 'btn-cat' + (estado.categoria === cat ? ' sel' : '');
+    b.textContent = cat;
+    b.addEventListener('click', function () {
+      estado.categoria = cat;
+      g.querySelectorAll('.btn-cat').forEach(function (x) { x.classList.remove('sel'); });
+      b.classList.add('sel');
+      estado.insumoSel = null;
+      $('bloque-insumo').style.display = 'block';
+      $('bloque-cantidad').style.display = 'none';
+      $('buscar-insumo').value = '';
+      renderListaInsumos();
+    });
+    g.appendChild(b);
+  });
 }
 
 function renderListaInsumos() {
